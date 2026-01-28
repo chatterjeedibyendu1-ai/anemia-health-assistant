@@ -1,0 +1,49 @@
+const CACHE_NAME = 'anemia-app-v1';
+const OFFLINE_URLS = [
+  '/',
+  '/index.html',
+  '/manifest.json'
+];
+
+// Offline Knowledge Base
+const KNOWLEDGE = {
+  pink: { hi: 'IFA गुलाबी गोली (कक्षा 1-5): सप्ताह में 1 बार, 1 गोली। Hb≥11.5 g/dL', en: 'IFA Pink (Class 1-5): Once weekly, 1 tablet. Hb≥11.5 g/dL' },
+  blue: { hi: 'IFA नीली गोली (कक्षा 6-12): सप्ताह में 1 बार, 1 गोली। Hb≥12 g/dL', en: 'IFA Blue (Class 6-12): Once weekly, 1 tablet. Hb≥12 g/dL' },
+  syrup: { hi: 'IFA सिरप (6-59 महीने): सप्ताह में 2 बार, 1 ml। Hb≥11 g/dL', en: 'IFA Syrup (6-59 months): Twice weekly, 1 ml. Hb≥11 g/dL' },
+  symptoms: { hi: 'एनीमिया लक्षण: पीलापन, कमजोरी, थकान, चक्कर, पढ़ाई में ध्यान न लगना', en: 'Anemia symptoms: Paleness, weakness, tiredness, dizziness, poor concentration' },
+  food: { hi: 'आयरन वाला खाना: पालक, मेथी, गुड़, दाल। IFA के साथ चाय/दूध न लें।', en: 'Iron-rich: Spinach, fenugreek, jaggery, lentils. Avoid tea/milk with IFA.' }
+};
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => {
+      return cache.addAll(OFFLINE_URLS).catch(err => console.log('Cache failed:', err));
+    })
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys => {
+      return Promise.all(
+        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
+      );
+    })
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  
+  event.respondWith(
+    fetch(event.request)
+      .then(response => {
+        const clone = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+        return response;
+      })
+      .catch(() => caches.match(event.request).then(cached => cached || caches.match('/')))
+  );
+});
